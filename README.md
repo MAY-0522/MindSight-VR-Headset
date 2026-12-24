@@ -1,34 +1,51 @@
 # MindSight VR Headset
 
-CST305 Computer Graphics · Individual project
+**CST305 · Computer Graphics · Individual project**  
+Xu Luyi · C++17 · OpenGL · GLU · freeglut
 
-![MindSight motion chair and headset optics](preview.png)
+[View the source](AIT2409047.cpp) · [Check the drawing functions](FunctionCheck.csv)
 
-I modelled an eye-tracking VR headset and a motion chair in C++ using OpenGL, GLU and freeglut. The lens view shows the eye cameras while the main view follows the chair through running, reclining and floating. The demonstration simulates motion and does not collect biometric data.
+![Three-quarter view of the moving chair with the two eye cameras visible in the lens inset](preview.png)
 
-## Run on Windows
+I built this model to show how a headset and a motion chair could work together during an immersive assessment. The front casing hides the cameras, so I draw the same headset a second time from the wearer's side. The program demonstrates the mechanics and optics. It does not record gaze or heart rate.
 
-1. Download the repository as a ZIP and extract the entire folder.
-2. Open **MindSight.sln** in Visual Studio 2022 with Desktop development with C++, MSVC v143 and the Windows SDK installed.
-3. Select **Release | x64**, rebuild the solution and press **Ctrl+F5**.
+## Run in Visual Studio 2022
 
-The project uses the included x64 freeglut headers, import library and DLL. Keep the folder structure intact. See [freeglut-license.txt](freeglut-license.txt).
+1. Download **Code → Download ZIP** and extract the folder. Keep the bundled x64 freeglut headers, library and DLL together.
+2. Open **MindSight.sln** with the **Desktop development with C++** workload, MSVC v143 and the Windows SDK installed.
+3. Choose **Release | x64**, rebuild, then press **Ctrl+F5**. The project copies freeglut.dll to the output folder.
 
-## Controls
+Alternatively, run `run.cmd` from an x64 Native Tools Command Prompt in the project folder. If the DLL cannot be found, check that it is beside the executable.
+
+## Watch one cycle
+
+Press **D** to start the 12-second loop. During the first six seconds, press **3** and watch the exposed section of the piston rise and fall. Press **5** for the second half to see the seat slide and turn above the stationary base.
+
+| Low position · 2.00 s | High position · 2.25 s |
+| --- | --- |
+| ![Retracted supports](views/low.png) | ![Extended supports](views/high.png) |
 
 | Key | Action |
 | --- | --- |
-| D | Restart the 21-second sequence |
-| R / G / O | Run, recline or float |
-| 0 / Space | Return to the static pose or pause and resume |
-| 1–6 | Select a camera angle |
-| Left drag or arrow keys | Rotate the view |
-| + / - | Zoom in or out |
-| E | Toggle the enlarged lens view |
-| W / F | Toggle wireframe or change projection |
-| H / T | Toggle the heading or show the primitive examples |
-| Esc | Exit |
+| R / O | Repeat the bounce / lateral slide and turn |
+| Space / 0 | Pause or resume / return to neutral |
+| 1–6 | Choose a preset view |
+| Arrow keys or left drag | Rotate the camera |
+| + / − | Zoom in / out |
+| E | Inspect the inside of the headset |
+| W / F | Toggle wireframe / perspective |
+| T / H | Show the solid and wire primitives / toggle the heading |
+| P / Esc | Save a PPM frame / quit |
 
-## Source
+## How the model works
 
-[AIT2409047.cpp](AIT2409047.cpp) contains the model, animation, lighting, textures and controls. [VRPanel.inc](VRPanel.inc) preserves the optional scene preview from an earlier layout. It is disabled in the default build. To try it, uncomment `#define WITH_VR_PANEL` in the source, rebuild and press **V** during motion.
+- **Motion.** `pose()` drives lift, slide and turn. The seat rises by up to 0.30 model units. The second motion pairs a displacement of ±0.28 units with a rotation of ±15°.
+- **Linkage.** `pistons()` keeps the lower six joints fixed and computes each upper joint from the moving platform. `moveSeat()` applies the same transform to the chair, wrist band and headset.
+- **Surfaces.** `panel()` builds rounded panels from quad strips. `belt()` evaluates a Bézier surface. The fabric texture is generated at startup.
+- **Rendering.** `display()` projects a shadow onto the floor and uses the stencil buffer to avoid darkening overlaps twice. `opticsView()` sets a smaller viewport for the lenses.
+
+[FunctionCheck.csv](FunctionCheck.csv) lists the source lines and test modes for the 101 functions on my course checklist. [VRPanel.inc](VRPanel.inc) is an earlier scene experiment and is excluded from the current build.
+
+## Dependencies
+
+The Windows build uses the bundled [freeglut distribution](freeglut-license.txt) and the Windows OpenGL and GLU libraries.

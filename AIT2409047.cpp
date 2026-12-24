@@ -124,10 +124,10 @@ void hinge(double x,double y,double z,double r)
     glPopMatrix();
 }
 
-int mode=0, scene=0, lastTick=0;
+int mode=3, lastTick=0;
 bool paused=false;
-double clockSec=0, relax=0, lift=0, lean=0, roll=0, stepPhase=0;
-double startRest=0,startLift=0,startLean=0,startRoll=0;
+double clockSec=0, lift=0, slide=0, turn=0;
+double oldLift=0, oldSlide=0, oldTurn=0;
 
 double smooth(double t)
 {
@@ -136,58 +136,38 @@ double smooth(double t)
     return t*t*(3-2*t);
 }
 
-// #define WITH_VR_PANEL
-#ifdef WITH_VR_PANEL
-#include "VRPanel.inc"
-#endif
-
 void pose(double time)
 {
+    int motion=mode;
     double t=time;
-    scene=mode;
-    if(mode==4){  // automatic animation
-        t=fmod(time,21);
-        scene=t<6 ? 1 : t<15 ? 2 : 3;
-        if(scene==2) t-=6;
-        if(scene==3) t-=15;
+    if(mode==3){  // automatic animation
+        t=fmod(time,12);
+        motion=t<6 ? 1 : 2;
+        if(t>=6) t-=6;
     }
-    double fade=smooth(t/1.2);
-    if(mode==4) fade*=smooth(((scene==2?9:6)-t)/1.2);
-    double rest=scene==2 ? smooth(t/3.4) : 0;  // 3.4 seconds to recline
-    if(mode==4 && scene==2) rest*=smooth((9-t)/3.4);
-    double blend=1-smooth(time/3.4);
-    relax=startRest*blend+(1-blend)*rest;
-    if(startRest==0) relax=rest;
-    if(scene==2 && startRest>0 && time<3.4) relax=startRest+(1-startRest)*rest;
-    if(startRest>0 && scene!=2) fade*=1-blend;
-    stepPhase=2*pi*2.3*t;
-#ifdef WITH_VR_PANEL
-    travel=t;
-    updatePulse(time);
-#endif
-    lift=startLift*(1-smooth(time/1.2));
-    lean=startLean*(1-smooth(time/1.2));
-    roll=startRoll*(1-smooth(time/1.2));
-    if(scene==1){  // running
-        lift+=fade*(.174-.083*cos(stepPhase));
-        lean+=fade*(2.2+.69*sin(stepPhase));
-        roll+=fade*1.45*sin(stepPhase*.5);
-    }
-    if(scene==3){  // wave motion
-        lift+=fade*(.12+.085*sin(t*2.4));
-        lean+=fade*1.7*sin(t*2.4+.4);
-        roll+=fade*5*sin(t*1.8);
+
+    double fade=smooth(t);
+    if(mode==3) fade*=smooth(6-t);
+    double k=1-smooth(time);
+    lift=oldLift*k;
+    slide=oldSlide*k;
+    turn=oldTurn*k;
+
+    if(motion==1)  // up and down
+        lift+=fade*.15*(1-cos(4*pi*t));
+    if(motion==2){
+        slide+=fade*.28*sin(pi*t/3);
+        turn+=fade*15*sin(pi*t/3);
     }
 }
 
 void changeMode(int n)
 {
-    startRest=relax; startLift=lift; startLean=lean; startRoll=roll;
-    clockSec=0;
-#ifdef WITH_VR_PANEL
-    previousTime=0;
-#endif
+    oldLift=lift;
+    oldSlide=slide;
+    oldTurn=turn;
     mode=n;
+    clockSec=0;
     paused=false;
     lastTick=glutGet(GLUT_ELAPSED_TIME);
     pose(0);
@@ -196,7 +176,7 @@ void changeMode(int n)
 void update(int)
 {
     int now=glutGet(GLUT_ELAPSED_TIME);
-    if(!paused && !test && (mode || clockSec<3.5)){
+    if(!paused && !test && (mode || clockSec<1)){
         clockSec+=(now-lastTick)*.001;
         pose(clockSec);
         glutPostRedisplay();  // redraw the scene
@@ -205,23 +185,12 @@ void update(int)
     glutTimerFunc(16,update,0);  // call update again after 16 ms
 }
 
-void tilt()
+void moveSeat()
 {
     glPushMatrix();
-    glTranslated(0,1.10+lift,0);
-    glRotated(roll,0,0,1);
-    glRotated(lean,1,0,0);
-    glTranslated(0,-1.10,0);
+    glTranslated(slide,lift,0);
+    glRotated(turn,0,1,0);
 }
-
-void recline()
-{
-    glPushMatrix();
-    glTranslated(0,1.57,-.84);  // backrest pivot
-    glRotated(-66*relax,1,0,0);
-    glTranslated(0,-1.57,.84);
-}
-
 
 void platform()
 {
@@ -235,17 +204,17 @@ void platform()
 // Three pairs of pistons
 void pistons()
 {
-    tilt();
+    moveSeat();
     rod(0,1.12,0,0,1.25,0,.92,steel);
     rod(0,1.25,0,0,1.31,0,.86,black);
     glPopMatrix();
     for(int i=0;i<3;i++)
         for(int s=-1;s<=1;s+=2){
-            double a=(120*i+s*12)*rad,b=(120*i+s*48)*rad;
-            double x=1.08*sin(a),z=1.08*cos(a),X=.75*sin(b),Z=.75*cos(b);
-            double Y=1.10+lift+X*sin(roll*rad)-Z*sin(lean*rad)*cos(roll*rad);
-            X=X*cos(roll*rad)+Z*sin(lean*rad)*sin(roll*rad);
-            Z*=cos(lean*rad);
+            double a=(120*i+s*12)*rad;
+            double b=(120*i+s*48+turn)*rad;
+            double x=1.08*sin(a),z=1.08*cos(a);
+            double X=slide+.75*sin(b),Z=.75*cos(b);
+            double Y=1.10+lift;
             double len=sqrt((X-x)*(X-x)+(Y-.34)*(Y-.34)+(Z-z)*(Z-z));
             double dx=(X-x)/len,dy=(Y-.34)/len,dz=(Z-z)/len;
             ball(x,.34,z,.128,steel);
@@ -405,41 +374,6 @@ void belt()
     glEnd();
 }
 
-// For the lumbar support, 16 control points
-void lumbar()
-{
-    GLfloat patch[4][4][3];
-    for(int j=0;j<4;j++)
-        for(int i=0;i<4;i++){
-            bool edge=i==0 || i==3;
-            patch[j][i][0]=(i-1.5f)*.57f;
-            patch[j][i][1]=.53f+(j-1.5f)*(edge?.30f:.34f);
-            patch[j][i][2]=(j==0||j==3)?.19f:(edge?.178f:.376f);
-        }
-    colour(0x94a9bc);
-    if(!shadow){
-        GLfloat u[]={3.6f,0,0,0},v[]={0,3.6f,0,0};
-        glTexGeni(GL_S,GL_TEXTURE_GEN_MODE,GL_OBJECT_LINEAR);
-        glTexGeni(GL_T,GL_TEXTURE_GEN_MODE,GL_OBJECT_LINEAR);
-        glTexGenfv(GL_S,GL_OBJECT_PLANE,u);
-        glTexGenfv(GL_T,GL_OBJECT_PLANE,v);
-        glEnable(GL_TEXTURE_GEN_S);
-        glEnable(GL_TEXTURE_GEN_T);
-        glEnable(GL_TEXTURE_2D);
-    }
-    finishPart(pad); glLightModeli(GL_LIGHT_MODEL_TWO_SIDE,GL_FALSE);
-    glEnable(GL_AUTO_NORMAL);
-    glEnable(GL_MAP2_VERTEX_3);
-    glMap2f(GL_MAP2_VERTEX_3,0,1,3,4,0,1,12,4,&patch[0][0][0]);
-    glMapGrid2f(24,0,1,16,0,1);
-    glEvalMesh2(GL_FILL,0,24,0,16);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_TEXTURE_GEN_S);
-    glDisable(GL_TEXTURE_GEN_T);
-    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE,GL_TRUE); glDisable(GL_MAP2_VERTEX_3);
-    glDisable(GL_AUTO_NORMAL);
-}
-
 // Seat, backrest and footrest
 void seat()
 {
@@ -449,25 +383,13 @@ void seat()
     rod(-.91,1.55,-.84,.91,1.55,-.84,.097,steel);
     rod(-.89,1.48,1,.89,1.48,1,.081,steel);
     place(0,1.57,-.84);
-    glRotatef(-24-66*relax,1,0,0);  // rotate the backrest
-    panel(0,1.18,-.13,.91,1.22,.112,white);
-    panel(0,1.18,-.036,.886,1.20,.068,ink);
-    cushion(0,.53,.035,.865,.524,.16);
-    lumbar();
-    cushion(0,1.68,.09,.89,.605,.158);
-    for(int s=-1;s<=1;s+=2){
-        cushion(s*.765,1.26,.19,.123,.93,.125);
-        rod(.22*s,2.28,-.09,.22*s,2.72,-.09,.052,steel);
-    }
-    panel(0,2.79,-.082,.596,.338,.115,white);
-    cushion(0,2.79,.063,.585,.32,.176);
-    panel(0,1.27,-.29,.205,1.12,.105,steel);
-    for(int i=0;i<7;i++)
-        panel(0,.45+i*.26,-.384,.167,.094,.04,ink);
+    glRotatef(-24,1,0,0);
+    panel(0,1.5,-.13,.91,1.54,.112,white);
+    cushion(0,1.5,.045,.88,1.50,.165);  // one back cushion
     glPopMatrix();
 
-    place(0,1.48+.08*relax,1);
-    glRotatef(36*(1-relax),1,0,0);
+    place(0,1.48,1);
+    glRotatef(36,1,0,0);
     panel(0,-.06,.854,.825,.095,.84,white);
     cushion(0,.136,.854,.807,.128,.82);
     for(int s=-1;s<=1;s+=2)
@@ -528,9 +450,6 @@ void armrests()
     glEnd();
     glLineWidth(1);
     glPopMatrix();
-    // Emergency stop button
-    rod(-1.136,2.345,.65,-1.136,2.398,.65,.096,steel);
-    rod(-1.136,2.398,.65,-1.136,2.44,.65,.076,0xef4738);
 }
 
 // One lens and camera for each eye
@@ -548,15 +467,22 @@ void eyepiece(int side)
             for(int j=0;j<=80;j++){
                 double a=2*pi*j/80;
                 for(int k=0;k<2;k++){
-                    double r=(i+k)/24., x=r*cos(a), y=r*sin(a);
+                    double r=(i+k)/24.;
+                    double x=r*cos(a);
+                    double y=r*sin(a);
+                    // Two reflections on the lens
                     double v=exp(-9*((x+.35)*(x+.35)+(y+.71)*(y+.71)));
                     double b=exp(-11*((x-.28)*(x-.28)+(y-.58)*(y-.58)));
-                    glColor3f(.023+.17*b,.065+.49*v+.20*b+.08*r,.14+.54*v+.34*b+.19*r);
+                    double red=.023+.17*b;
+                    double green=.065+.49*v+.20*b+.08*r;
+                    double blueLight=.14+.54*v+.34*b+.19*r;
+                    glColor3f(red,green,blueLight);
                     glVertex3d(.143*x,.143*y,-.307-.022*(1-r*r));
                 }
             }
             glEnd();
         }
+
         glLineWidth(2);
         colour(0xa1e7ff);
         glBegin(GL_LINE_STRIP);
@@ -568,15 +494,8 @@ void eyepiece(int side)
         glLineWidth(1);
         glEnable(GL_LIGHTING);
     }
-    for(int j=0;j<16;j++){
-        double a=j*pi/8;
-        if(j==12) continue;
-        double x=.184*cos(a), y=.184*sin(a);
-        ring(x,y,-.296,.014,.003,steel);
-        if(!shadow) glDisable(GL_LIGHTING);
-        ball(x,y,-.299,.011,0x44edff);
-        if(!shadow) glEnable(GL_LIGHTING);
-    }
+
+    // Eye camera below the lens
     glMateriali(GL_FRONT_AND_BACK,GL_SHININESS,82);
     rod(0,-.192,-.29,0,-.192,-.327,.044,ink);
     ring(0,-.192,-.328,.036,.005,blue);
@@ -638,7 +557,7 @@ void visor()
 
 void headset()
 {
-    rod(0,3.31,-1.94,0,4.78,-2.44,.091,steel);
+    rod(0,3.31,-1.70,0,4.78,-2.44,.091,steel);
     rod(0,4.78,-2.44,0,5.08,-1.21,.092,white);
     rod(0,5.08,-1.21,0,4.95,-.18,.078,steel);
     rod(0,4.95,-.18,0,4.57,-.18,.057,ink);
@@ -655,12 +574,10 @@ void chair()
 {
     glCallList(baseList+shadow);
     pistons();
-    tilt();
+    moveSeat();
     seat();
     armrests();
-    recline();
     headset();
-    glPopMatrix();
     glPopMatrix();
 }
 
@@ -883,30 +800,6 @@ void display()
     glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-#ifdef WITH_VR_PANEL
-    if(optics || clean){
-        if(optics){
-            opticsView(0,h/10,w,4*h/5);
-        }else{
-            screen();
-            int width=w>2*h?2*h:w;
-            glViewport((w-width)/2,(h-width/2)/2,width,width/2);
-            glMatrixMode(GL_PROJECTION);
-            glLoadIdentity();
-            gluOrtho2D(0,200,0,100);
-            glMatrixMode(GL_MODELVIEW);
-            landscape();
-        }
-        glViewport(0,0,w,h);
-        glEnable(GL_DEPTH_TEST);
-        glutSwapBuffers();
-        return;
-    }
-    bool split=mode && !test;
-    int width=split?w/2:w;
-    glViewport(0,0,width,labels && !test?int(h*.84):h);
-    double ratio=double(width)/(labels && !test?int(h*.84):h), size=(3.36+.60*relax)*zoom/(ratio<1?ratio:1);
-#else
     if(optics){
         opticsView(0,h/10,w,4*h/5);
         glViewport(0,0,w,h);
@@ -915,9 +808,8 @@ void display()
     }
     glViewport(0,0,w,h);
     double ratio=double(w)/h;
-    double size=test?3.36:(3.48-.13*relax);
+    double size=test?3.36:3.48;
     size*=zoom/(ratio<1?ratio:1);
-#endif
     if(test) glFrustum(-ratio*size/10,ratio*size/10,-size/10,size/10,1,40);
     else if(wire || perspective) gluPerspective(atan(size/10)*2/rad,ratio,1,45);  // perspective projection
     else glOrtho(-size*ratio,size*ratio,-size,size,1,45);  // orthographic projection
@@ -929,8 +821,8 @@ void display()
     }else{
         double a=yaw*rad,b=pitch*rad;
         // Set the viewing position
-        gluLookAt(12*sin(a)*cos(b),2.54-.61*relax+12*sin(b),12*cos(a)*cos(b)-.58*relax,
-                  0,2.54-.61*relax,-.58*relax,-sin(a)*sin(b),cos(b),-cos(a)*sin(b));
+        gluLookAt(12*sin(a)*cos(b),2.54+12*sin(b),12*cos(a)*cos(b),
+                  0,2.54,0,-sin(a)*sin(b),cos(b),-cos(a)*sin(b));
         GLfloat sun[]={3,10,2,0}, fill[]={-5,4,-3,1};
         glLightfv(GL_LIGHT0,GL_POSITION,sun);
         glLightfv(GL_LIGHT1,GL_POSITION,fill);
@@ -961,17 +853,13 @@ void display()
     }
     glViewport(0,0,w,h);
     if(labels) title();
-#ifdef WITH_VR_PANEL
-    if(split) preview();
-#else
     if(!test){
         // Lower right corner
-        int width=int(w*.265);
-        if(width>h*.46) width=int(h*.46);
+        int width=int(w*.305);
+        if(width>h*.50) width=int(h*.50);
         opticsView(w-width-int(w*.025),int(h*.044),width,width/2);
         glViewport(0,0,w,h);
     }
-#endif
     glFlush();
     glutSwapBuffers();  // swap the buffers
 
@@ -988,13 +876,10 @@ void key(unsigned char k,int,int)  // keyboard function
 {
     if(k>='A' && k<='Z') k+='a'-'A';
     if(k!='e' && k!=' ') optics=false;
-#ifdef WITH_VR_PANEL
-    if(k!='v' && k!=' ') clean=false;
-#endif
-    // R, G, O for each motion, D for all three
-    if(k=='r'||k=='g'||k=='o'||k=='d'||k=='0'){
+    // R: bounce, O: slide and turn, D: both, 0: reset
+    if(k=='r'||k=='o'||k=='d'||k=='0'){
         test=wire=false;
-        changeMode(k=='r'?1:k=='g'?2:k=='o'?3:k=='d'?4:0);
+        changeMode(k=='r'?1:k=='o'?2:k=='d'?3:0);
     }
     if(k==' ' && mode){
         paused=!paused;
@@ -1008,9 +893,6 @@ void key(unsigned char k,int,int)  // keyboard function
     }
     if(k=='t') test=!test;
     if(k=='e'){optics=!optics;test=false;}
-#ifdef WITH_VR_PANEL
-    if(k=='v' && mode){clean=!clean;optics=test=false;}
-#endif
     if(k=='f') perspective=!perspective;
     if(k=='w'){wire=!wire; test=false;}
     if(k=='h') labels=!labels;
@@ -1050,7 +932,6 @@ void arrows(int k,int,int)  // arrow keys
     if(pitch<0) pitch=0;
     glutPostRedisplay();
 }
-
 
 void redraw()
 {
@@ -1148,9 +1029,10 @@ int main(int argc,char**argv)
     glutSpecialFunc(arrows);  // register special keys
     glutMouseFunc(mouse);  // mouse button
     glutMotionFunc(motion);  // mouse motion
-    changeMode(4);
+    changeMode(3);
     glutTimerFunc(16,update,0);
     glutMainLoop();  // start the event loop
 
     return 0;
 }
+
