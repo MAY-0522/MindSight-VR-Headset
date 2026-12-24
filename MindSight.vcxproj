@@ -1,0 +1,15 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<ItemGroup Label="ProjectConfigurations"><ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration></ItemGroup>
+<PropertyGroup Label="Globals"><ProjectGuid>{E234D65C-9023-4D86-AB9C-134EDCABE012}</ProjectGuid><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion><VcpkgEnabled>false</VcpkgEnabled></PropertyGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props"/>
+<PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset><UseDebugLibraries>false</UseDebugLibraries></PropertyGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.props"/>
+<PropertyGroup><LinkIncremental>false</LinkIncremental><OutDir>$(ProjectDir)Release\</OutDir><IntDir>$(ProjectDir)intermediate\</IntDir><TargetName>AIT2409047</TargetName></PropertyGroup>
+<ItemDefinitionGroup>
+<ClCompile><DebugInformationFormat>None</DebugInformationFormat><AdditionalIncludeDirectories>$(ProjectDir)deps\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories><PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreaded</RuntimeLibrary><Optimization>MaxSpeed</Optimization><LanguageStandard>stdcpp17</LanguageStandard><WarningLevel>Level2</WarningLevel></ClCompile>
+<Link><GenerateDebugInformation>false</GenerateDebugInformation><SubSystem>Console</SubSystem><AdditionalLibraryDirectories>$(ProjectDir)deps\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories><AdditionalDependencies>freeglut.lib;opengl32.lib;glu32.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+<PostBuildEvent><Command>copy /Y "$(ProjectDir)freeglut.dll" "$(OutDir)freeglut.dll"</Command></PostBuildEvent>
+</ItemDefinitionGroup>
+<ItemGroup><ClCompile Include="AIT2409047.cpp"/></ItemGroup>
+<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets"/>
+</Project>
